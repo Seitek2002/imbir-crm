@@ -31,7 +31,8 @@ const DAY = 24 * HOUR;
 
 export const ME_ID = "u_aiperi";
 
-export function createSeed(now: Date): DB {
+/** Версию схемы проставляет db.ts (DB_VERSION) — здесь только данные */
+export function createSeed(now: Date): Omit<DB, "version"> {
   const t0 = now.getTime();
   const ago = (ms: number) => new Date(t0 - ms).toISOString();
   /** Прошедший день в конкретное время: dayAt(3, "10:30") */
@@ -91,6 +92,7 @@ export function createSeed(now: Date): DB {
       emoji("🦊", "#ffe9dc"),
       "d_design",
       "online",
+      "manager",
     ],
     [
       "u_azamat",
@@ -1146,7 +1148,6 @@ export function createSeed(now: Date): DB {
   ];
 
   return {
-    version: 4,
     seededAt: ago(0),
     users,
     departments,

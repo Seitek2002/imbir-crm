@@ -49,6 +49,8 @@ export default defineConfig({
   },
   server: {
     port: 5180,
+    // Порт разрешён в CORS бэкенда: молча переехать на 5181 нельзя
+    strictPort: true,
     host: true,
   },
 });

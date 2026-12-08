@@ -1,4 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useRef, useState } from "react";
+
+import {
+  type QueryClient,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 
 import {
   type ChatDTO,
@@ -9,26 +16,92 @@ import {
 } from "@/shared/api";
 import { uid } from "@/shared/lib";
 
+import { useHistory } from "../model/history";
+
 /** Сообщение в кэше клиента: может быть ещё «в пути» */
 export type UiMessage = MessageDTO & { pending?: boolean };
 
+/** Сервер отдаёт последние 100 сообщений, более старые — страницами по `before` */
+const PAGE = 100;
+
+/**
+ * Свежая страница истории. Более старые сообщения, подгруженные прокруткой
+ * вверх, сохраняем: иначе каждое новое сообщение (инвалидация кэша)
+ * обрезало бы ленту до последних 100.
+ */
+async function fetchLatest(qc: QueryClient, chatId: string) {
+  const latest = await api.get<UiMessage[]>(`/chats/${chatId}/messages`, {
+    limit: PAGE,
+  });
+  const { setComplete } = useHistory.getState();
+  if (latest.length < PAGE) {
+    setComplete(chatId, true);
+    return latest;
+  }
+  const cached = qc.getQueryData<UiMessage[]>(qk.messages(chatId)) ?? [];
+  const boundary = latest[0].createdAt;
+  const older = cached.filter((m) => !m.pending && m.createdAt < boundary);
+  if (!older.length) setComplete(chatId, false);
+  return [...older, ...latest];
+}
+
 export function useMessages(chatId: string | undefined) {
+  const qc = useQueryClient();
   return useQuery({
     queryKey: qk.messages(chatId ?? ""),
-    queryFn: () => api.get<UiMessage[]>(`/chats/${chatId}/messages`),
+    queryFn: () => fetchLatest(qc, chatId!),
     enabled: Boolean(chatId),
   });
 }
 
-export function prefetchMessages(
-  qc: ReturnType<typeof useQueryClient>,
-  chatId: string,
-) {
+export function prefetchMessages(qc: QueryClient, chatId: string) {
   return qc.prefetchQuery({
     queryKey: qk.messages(chatId),
-    queryFn: () => api.get<UiMessage[]>(`/chats/${chatId}/messages`),
+    queryFn: () => fetchLatest(qc, chatId),
     staleTime: 30_000,
   });
+}
+
+/**
+ * Подгрузка истории при прокрутке вверх. Возвращает число полученных
+ * сообщений или null, если запрос не делался (уже идёт или история вся).
+ */
+export function useOlderMessages(chatId: string) {
+  const qc = useQueryClient();
+  const complete = useHistory((s) => s.complete[chatId] ?? false);
+  const [loading, setLoading] = useState(false);
+  const busy = useRef(false);
+
+  const loadOlder = useCallback(async () => {
+    const { complete, setComplete } = useHistory.getState();
+    if (busy.current || complete[chatId]) return null;
+    const oldest = qc
+      .getQueryData<UiMessage[]>(qk.messages(chatId))
+      ?.find((m) => !m.pending);
+    if (!oldest) return null;
+    busy.current = true;
+    setLoading(true);
+    try {
+      const page = await api.get<UiMessage[]>(`/chats/${chatId}/messages`, {
+        before: oldest.id,
+        limit: PAGE,
+      });
+      if (page.length < PAGE) setComplete(chatId, true);
+      if (page.length)
+        qc.setQueryData<UiMessage[]>(qk.messages(chatId), (list) => {
+          const ids = new Set(list?.map((m) => m.id));
+          return [...page.filter((m) => !ids.has(m.id)), ...(list ?? [])];
+        });
+      return page.length;
+    } catch {
+      return 0;
+    } finally {
+      busy.current = false;
+      setLoading(false);
+    }
+  }, [qc, chatId]);
+
+  return { hasOlder: !complete, loading, loadOlder };
 }
 
 /**

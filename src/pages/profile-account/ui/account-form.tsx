@@ -239,10 +239,15 @@ function ChangePasswordCard() {
         },
         onError: (e) => {
           haptic("error");
+          const code = e instanceof ApiError ? e.code : "";
           setError(
-            e instanceof ApiError && e.code === "wrong_password"
+            code === "wrong_password"
               ? t.auth.invalid
-              : t.common.error,
+              : code === "password_short"
+                ? t.profile.passwordShort
+                : code === "password_invalid"
+                  ? t.profile.passwordWeak
+                  : t.common.error,
           );
         },
       },

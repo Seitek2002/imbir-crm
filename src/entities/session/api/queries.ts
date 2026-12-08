@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { type LoginResponse, api, qk, stopSimulation } from "@/shared/api";
+import { type LoginResponse, api, qk, stopRealtime } from "@/shared/api";
 import { haptic } from "@/shared/lib";
 import { useSession } from "@/shared/model";
 
@@ -35,7 +35,7 @@ export function useLogout() {
   return useMutation({
     mutationFn: () => api.post("/auth/logout"),
     onSettled: () => {
-      stopSimulation();
+      stopRealtime();
       clear();
       qc.clear();
     },

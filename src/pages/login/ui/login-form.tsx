@@ -2,7 +2,8 @@ import { type FormEvent, useState } from "react";
 
 import { useForgotPassword, useLogin } from "@/entities/session";
 
-import { BRAND, DEMO_PASSWORD } from "@/shared/config";
+import { ApiError, errorMessage } from "@/shared/api";
+import { BRAND, DEMO_PASSWORD, IS_MOCK } from "@/shared/config";
 import { cn, haptic, useT } from "@/shared/lib";
 import { toast, useSettings } from "@/shared/model";
 import {
@@ -21,8 +22,9 @@ export function LoginForm() {
   const t = useT();
   const language = useSettings((s) => s.language);
   const setLanguage = useSettings((s) => s.setLanguage);
-  const [email, setEmail] = useState(`aiperi@${BRAND.domain}`);
-  const [password, setPassword] = useState(DEMO_PASSWORD);
+  // В демо поля заполнены, чтобы зайти в один клик; с настоящим API — пустые
+  const [email, setEmail] = useState(IS_MOCK ? `aiperi@${BRAND.domain}` : "");
+  const [password, setPassword] = useState(IS_MOCK ? DEMO_PASSWORD : "");
   const [remember, setRemember] = useState(true);
   const [accepted, setAccepted] = useState(true);
   const [termsOpen, setTermsOpen] = useState(false);
@@ -44,7 +46,12 @@ export function LoginForm() {
     login.mutate(
       { email, password, remember },
       {
-        onError: () => fail(t.auth.invalid),
+        onError: (e) =>
+          fail(
+            e instanceof ApiError && e.status === 401
+              ? t.auth.invalid
+              : errorMessage(e),
+          ),
       },
     );
   };
@@ -162,9 +169,11 @@ export function LoginForm() {
         >
           {t.auth.submit}
         </Button>
-        <p className="mt-4 text-center text-[0.8125rem] text-fg-3">
-          {t.auth.demoHint}
-        </p>
+        {IS_MOCK && (
+          <p className="mt-4 text-center text-[0.8125rem] text-fg-3">
+            {t.auth.demoHint}
+          </p>
+        )}
       </form>
 
       <TermsSheet
@@ -200,10 +209,10 @@ function ForgotPasswordModal({
           e.preventDefault();
           forgot.mutate(email, {
             onSuccess: () => {
-              toast.success(t.auth.forgotSent(email));
+              toast.success(t.auth.forgotSent);
               onClose();
             },
-            onError: () => toast.error(t.auth.invalid),
+            onError: (e) => toast.error(errorMessage(e)),
           });
         }}
         className="flex flex-col gap-4 pt-1"

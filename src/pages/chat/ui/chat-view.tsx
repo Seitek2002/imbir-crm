@@ -24,6 +24,7 @@ import {
   type UiMessage,
   buildRenderItems,
   useMessages,
+  useOlderMessages,
 } from "@/entities/message";
 import { UserAvatar, firstName, nameColor, useUserMap } from "@/entities/user";
 
@@ -43,6 +44,7 @@ import {
   IconButton,
   NavBar,
   Screen,
+  Spinner,
 } from "@/shared/ui";
 
 import { useMessageMenu } from "../lib/use-message-menu";
@@ -62,6 +64,7 @@ export function ChatView({ chatId }: Props) {
   const meId = useSession((s) => s.userId) ?? "";
   const { data: chat } = useChat(chatId);
   const { data: messages, isLoading } = useMessages(chatId);
+  const older = useOlderMessages(chatId);
   const users = useUserMap();
   const typingIds = useTyping((s) => s.typing[chatId] ?? NO_TYPING).filter(
     (id) => id !== meId,
@@ -74,6 +77,14 @@ export function ChatView({ chatId }: Props) {
   const [newBelow, setNewBelow] = useState(0);
   const scroller = useRef<HTMLDivElement>(null);
   const lastCount = useRef(0);
+  /** Последнее сообщение, которое мы уже видели: по нему считаем новые */
+  const tail = useRef<{ createdAt: string; id: string } | null>(null);
+  /** Позиция ленты до подгрузки истории — чтобы она не прыгнула */
+  const anchor = useRef<{
+    firstId: string;
+    height: number;
+    top: number;
+  } | null>(null);
   const list = useMemo(() => messages ?? [], [messages]);
 
   // Снимок первой загрузки: какие сообщения уже были (анимируем только новые)
@@ -136,24 +147,50 @@ export function ChatView({ chatId }: Props) {
     else el.scrollTop = el.scrollHeight;
   }, [messages, list.length]);
 
-  // Новые сообщения: если мы внизу или это наше — прокручиваем, иначе копим счётчик
+  // Новые сообщения: если мы внизу или это наше — прокручиваем, иначе копим счётчик.
+  // Считаем по времени, а не по длине: подгруженная сверху история — не новые
   useEffect(() => {
-    if (
-      !messages ||
-      lastCount.current === 0 ||
-      list.length === lastCount.current
-    ) {
-      lastCount.current = list.length || lastCount.current;
-      return;
-    }
-    const added = list.length - lastCount.current;
-    lastCount.current = list.length;
-    if (added <= 0) return;
+    if (!messages) return;
+    const prev = tail.current;
     const last = list[list.length - 1];
+    tail.current = last ? { id: last.id, createdAt: last.createdAt } : null;
+    if (!prev || !last || last.id === prev.id) return;
+    const added = list.filter(
+      (m) =>
+        m.createdAt > prev.createdAt &&
+        m.id !== prev.id &&
+        m.clientId !== prev.id,
+    ).length;
+    if (added <= 0) return;
     if (atBottom || last.authorId === meId)
       requestAnimationFrame(() => scrollToBottom());
     else setNewBelow((n) => n + added);
   }, [list, messages, atBottom, meId, scrollToBottom]);
+
+  // История подгрузилась сверху — оставляем на экране то же сообщение
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    const a = anchor.current;
+    if (!el || !a || list[0]?.id === a.firstId) return;
+    anchor.current = null;
+    el.scrollTop = a.top + (el.scrollHeight - a.height);
+  }, [list]);
+
+  const loadOlder = () => {
+    const el = scroller.current;
+    if (!el || !older.hasOlder || anchor.current || !list.length) return;
+    if (lastCount.current === 0) return; // ещё не спозиционировались
+    const firstId = list[0].id;
+    anchor.current = { firstId, height: el.scrollHeight, top: el.scrollTop };
+    void older.loadOlder().then(() => {
+      // Якорь снимает layout-эффект после вставки. Если вставлять было нечего
+      // (пустая страница, ошибка, одни дубли) — снимаем сами, иначе подгрузка
+      // встанет навсегда
+      window.setTimeout(() => {
+        if (anchor.current?.firstId === firstId) anchor.current = null;
+      }, 300);
+    });
+  };
 
   // Печатает — держим индикатор в поле зрения
   useEffect(() => {
@@ -334,6 +371,15 @@ export function ChatView({ chatId }: Props) {
         </button>
       )}
 
+      {older.loading && (
+        // Поверх ленты, а не в ней: иначе спиннер сдвинет сообщения
+        <div className="pointer-events-none absolute inset-x-0 top-[calc(env(safe-area-inset-top)+4.5rem)] z-10 flex justify-center lg:top-20">
+          <span className="glass flex size-9 animate-pop-in items-center justify-center rounded-full border border-glass-border shadow-soft">
+            <Spinner className="size-4" />
+          </span>
+        </div>
+      )}
+
       <div
         ref={scroller}
         onScroll={(e) => {
@@ -341,6 +387,7 @@ export function ChatView({ chatId }: Props) {
           const bottom = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
           setAtBottom(bottom);
           if (bottom) setNewBelow(0);
+          if (el.scrollTop < 400) loadOlder();
         }}
         className={cn(
           "scroll-area min-h-0 flex-1 px-2.5 pb-2 lg:px-6",

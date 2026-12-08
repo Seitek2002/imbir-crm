@@ -8,24 +8,25 @@ import { firstName } from "@/entities/user";
 
 import {
   type ChatDTO,
-  DB_STORAGE_KEY,
   type User,
   api,
   qk,
   realtime,
-  reloadFromStorage,
-  startSimulation,
+  startRealtime,
+  stopRealtime,
+  watchMockStorage,
 } from "@/shared/api";
 import { getT, haptic } from "@/shared/lib";
 import { useSession, useToasts } from "@/shared/model";
 
 /**
- * Связь «сервер → клиент»: события мок-сокета превращаются в инвалидацию
- * кэша, индикатор набора текста и баннеры о новых сообщениях.
+ * Связь «сервер → клиент»: события сокета (или мок-сервера) превращаются
+ * в инвалидацию кэша, индикатор набора текста и баннеры о новых сообщениях.
  */
 export function RealtimeBridge() {
   const qc = useQueryClient();
   const userId = useSession((s) => s.userId);
+  const token = useSession((s) => s.token);
   const location = useLocation();
   const pathRef = useRef(location.pathname);
   useEffect(() => {
@@ -34,9 +35,15 @@ export function RealtimeBridge() {
   const setTyping = useTyping((s) => s.setTyping);
   const showBanner = useToasts((s) => s.showBanner);
 
+  // Канал живёт, пока есть сессия; новый токен (смена пароля) — новое соединение
+  useEffect(() => {
+    if (!userId || !token) return;
+    startRealtime(userId, token);
+    return stopRealtime;
+  }, [userId, token]);
+
   useEffect(() => {
     if (!userId) return;
-    startSimulation(userId);
 
     const announce = async (chatId: string, authorId: string) => {
       if (
@@ -115,16 +122,8 @@ export function RealtimeBridge() {
     return unsubscribe;
   }, [qc, userId, setTyping, showBanner]);
 
-  // Другая вкладка изменила «базу» — перечитываем и обновляем экран
-  useEffect(() => {
-    const onStorage = (e: StorageEvent) => {
-      if (e.key !== DB_STORAGE_KEY) return;
-      reloadFromStorage();
-      qc.invalidateQueries();
-    };
-    window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
-  }, [qc]);
+  // Мок: другая вкладка изменила «базу» — перечитываем и обновляем экран
+  useEffect(() => watchMockStorage(() => qc.invalidateQueries()), [qc]);
 
   return null;
 }

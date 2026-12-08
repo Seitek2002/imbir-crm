@@ -124,7 +124,7 @@ export interface DB {
   version: number;
 }
 
-export const DB_VERSION = 4;
+export const DB_VERSION = 5;
 const KEY = "imbir.db";
 
 let db: DB | null = null;
@@ -141,7 +141,7 @@ function load(): DB {
   } catch {
     /* битые данные — пересоздаём */
   }
-  const fresh = createSeed(new Date());
+  const fresh: DB = { ...createSeed(new Date()), version: DB_VERSION };
   persist(fresh);
   return fresh;
 }
@@ -174,8 +174,7 @@ export function reloadFromStorage() {
 
 export function resetDb() {
   const sessions = db?.sessions ?? {};
-  db = createSeed(new Date());
-  db.sessions = sessions;
+  db = { ...createSeed(new Date()), version: DB_VERSION, sessions };
   persist(db);
 }
 

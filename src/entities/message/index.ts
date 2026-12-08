@@ -2,6 +2,7 @@ export {
   prefetchMessages,
   useDeleteMessage,
   useMessages,
+  useOlderMessages,
   usePinMessage,
   useSendMessage,
   type UiMessage,

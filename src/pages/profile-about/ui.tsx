@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { RotateCcw } from "lucide-react";
 
 import { api } from "@/shared/api";
-import { BRAND } from "@/shared/config";
+import { BRAND, IS_MOCK } from "@/shared/config";
 import { useIsDesktop, useT } from "@/shared/lib";
 import { toast } from "@/shared/model";
 import {
@@ -75,17 +75,23 @@ export function ProfileAboutPage() {
             <ListRow title={t.profile.version} value={BRAND.version} />
             <ListRow title={t.profile.build} value={BRAND.build} />
             <ListRow title={t.profile.platform} value={detectPlatform()} />
-            <ListRow title={t.profile.storage} value={t.profile.storageValue} />
-          </ListGroup>
-          <ListGroup>
             <ListRow
-              icon={<RotateCcw />}
-              iconColor="#fc302a"
-              title={t.profile.resetDemo}
-              danger
-              onClick={() => setConfirm(true)}
+              title={t.profile.storage}
+              value={IS_MOCK ? t.profile.storageValue : t.profile.storageServer}
             />
           </ListGroup>
+          {/* Сброс есть только у мок-сервера */}
+          {IS_MOCK && (
+            <ListGroup>
+              <ListRow
+                icon={<RotateCcw />}
+                iconColor="#fc302a"
+                title={t.profile.resetDemo}
+                danger
+                onClick={() => setConfirm(true)}
+              />
+            </ListGroup>
+          )}
           <p className="mt-6 text-center text-[0.75rem] text-fg-3">
             © {new Date().getFullYear()} {BRAND.company}
           </p>

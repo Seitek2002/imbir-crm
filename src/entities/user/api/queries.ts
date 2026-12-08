@@ -65,8 +65,14 @@ export function useUpdateMe() {
 export function useChangePassword() {
   return useMutation({
     mutationFn: (v: { current: string; next: string }) =>
-      api.post("/me/password", v),
+      api.post<{ ok: boolean; token?: string }>("/me/password", v),
     meta: { silent: true },
+    // Смена пароля отзывает все токены, включая текущий: продолжаем с новым
+    onSuccess: ({ token }) => {
+      const s = useSession.getState();
+      if (token && s.userId)
+        s.setSession({ token, userId: s.userId, remember: s.remember });
+    },
   });
 }
 

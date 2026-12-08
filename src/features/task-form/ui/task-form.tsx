@@ -150,6 +150,10 @@ export function TaskForm({ meId, task, prefill, onDone }: Props) {
   >(null);
   const [titleError, setTitleError] = useState(0);
 
+  // Назначать другим может руководитель или админ; сотрудник ставит задачи себе
+  const me = users?.find((u) => u.id === meId);
+  const canAssign = me?.role !== "member";
+
   const effectiveTeamId = teamId ?? defaultTeam;
   const team = teams.find((c) => c.id === effectiveTeamId);
   const teamMembers = useMemo(
@@ -296,89 +300,100 @@ export function TaskForm({ meId, task, prefill, onDone }: Props) {
           <ChevronRight className="size-4" />
         </button>
 
-        <div className="mt-3 text-[0.8125rem] font-medium text-fg-2">
-          {t.tasks.assign}
-        </div>
-        <div className="mt-2 grid grid-cols-2 gap-2 rounded-2xl bg-surface p-1">
-          {[
-            { all: true, label: t.tasks.wholeTeam },
-            { all: false, label: t.tasks.people },
-          ].map((o) => (
-            <button
-              key={o.label}
-              type="button"
-              onClick={() => {
-                haptic("light");
-                setAssignAll(o.all);
-              }}
-              className={cn(
-                "h-11 rounded-xl text-[0.9375rem] font-semibold transition-all duration-300",
-                assignAll === o.all
-                  ? "bg-primary text-white shadow-[0_6px_14px_-6px_rgb(252_36_108/0.7)]"
-                  : "text-fg",
-              )}
-            >
-              {o.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="mt-2 overflow-hidden rounded-2xl bg-surface">
-          {assignAll ? (
-            <div className="flex flex-wrap gap-1.5 p-3">
-              {teamMembers.map((u) => (
-                <span
-                  key={u.id}
-                  className="inline-flex h-8 animate-pop-in items-center gap-1.5 rounded-full border border-separator pl-1 pr-3 text-[0.875rem]"
+        {canAssign ? (
+          <>
+            <div className="mt-3 text-[0.8125rem] font-medium text-fg-2">
+              {t.tasks.assign}
+            </div>
+            <div className="mt-2 grid grid-cols-2 gap-2 rounded-2xl bg-surface p-1">
+              {[
+                { all: true, label: t.tasks.wholeTeam },
+                { all: false, label: t.tasks.people },
+              ].map((o) => (
+                <button
+                  key={o.label}
+                  type="button"
+                  onClick={() => {
+                    haptic("light");
+                    setAssignAll(o.all);
+                  }}
+                  className={cn(
+                    "h-11 rounded-xl text-[0.9375rem] font-semibold transition-all duration-300",
+                    assignAll === o.all
+                      ? "bg-primary text-white shadow-[0_6px_14px_-6px_rgb(252_36_108/0.7)]"
+                      : "text-fg",
+                  )}
                 >
-                  <UserAvatar user={u} size={1.5} />
-                  {u.name.split(" ")[0]}
-                </span>
+                  {o.label}
+                </button>
               ))}
             </div>
-          ) : (
-            <div className="max-h-80 overflow-y-auto">
-              {teamMembers.map((u) => {
-                const on = assignees.includes(u.id);
-                return (
-                  <button
-                    key={u.id}
-                    type="button"
-                    onClick={() => {
-                      haptic("light");
-                      setAssignees(
-                        on
-                          ? assignees.filter((x) => x !== u.id)
-                          : [...assignees, u.id],
-                      );
-                    }}
-                    className="flex w-full items-center gap-3 px-3 py-2 text-left transition-colors active:bg-surface-2 pointer-fine:hover:bg-surface-2/60"
-                  >
-                    <UserAvatar user={u} size={2.25} />
-                    <span className="min-w-0 flex-1 truncate text-[1rem]">
-                      {u.name}
-                    </span>
+
+            <div className="mt-2 overflow-hidden rounded-2xl bg-surface">
+              {assignAll ? (
+                <div className="flex flex-wrap gap-1.5 p-3">
+                  {teamMembers.map((u) => (
                     <span
-                      className={cn(
-                        "flex size-6 items-center justify-center rounded-full border-[1.5px] transition-all",
-                        on
-                          ? "border-primary bg-primary text-white"
-                          : "border-fg-3",
-                      )}
+                      key={u.id}
+                      className="inline-flex h-8 animate-pop-in items-center gap-1.5 rounded-full border border-separator pl-1 pr-3 text-[0.875rem]"
                     >
-                      {on && (
-                        <Check
-                          className="size-3.5 animate-pop-in"
-                          strokeWidth={3}
-                        />
-                      )}
+                      <UserAvatar user={u} size={1.5} />
+                      {u.name.split(" ")[0]}
                     </span>
-                  </button>
-                );
-              })}
+                  ))}
+                </div>
+              ) : (
+                <div className="max-h-80 overflow-y-auto">
+                  {teamMembers.map((u) => {
+                    const on = assignees.includes(u.id);
+                    return (
+                      <button
+                        key={u.id}
+                        type="button"
+                        onClick={() => {
+                          haptic("light");
+                          setAssignees(
+                            on
+                              ? assignees.filter((x) => x !== u.id)
+                              : [...assignees, u.id],
+                          );
+                        }}
+                        className="flex w-full items-center gap-3 px-3 py-2 text-left transition-colors active:bg-surface-2 pointer-fine:hover:bg-surface-2/60"
+                      >
+                        <UserAvatar user={u} size={2.25} />
+                        <span className="min-w-0 flex-1 truncate text-[1rem]">
+                          {u.name}
+                        </span>
+                        <span
+                          className={cn(
+                            "flex size-6 items-center justify-center rounded-full border-[1.5px] transition-all",
+                            on
+                              ? "border-primary bg-primary text-white"
+                              : "border-fg-3",
+                          )}
+                        >
+                          {on && (
+                            <Check
+                              className="size-3.5 animate-pop-in"
+                              strokeWidth={3}
+                            />
+                          )}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
-          )}
-        </div>
+          </>
+        ) : (
+          !editing && (
+            <p className="mt-3 flex items-center gap-2 rounded-2xl bg-surface p-3 text-[0.875rem] text-fg-2">
+              <UserAvatar user={me} size={1.75} />
+              {t.tasks.assignedToYou}
+            </p>
+          )
+        )}
 
         <button
           type="button"

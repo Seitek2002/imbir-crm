@@ -8,6 +8,11 @@ export function errorMessage(error: unknown) {
   const t = getT();
   if (error instanceof ApiError) {
     if (error.status === 507) return t.common.storageFull;
+    if (error.status === 429) return t.common.tooManyRequests;
+    if (error.status === 413) return t.common.fileTooLarge;
+    if (error.code === "file_type_not_allowed")
+      return t.common.fileTypeNotAllowed;
+    if (error.status === 403) return t.common.forbidden;
     if (error.status >= 500) return t.common.networkError;
   }
   return t.common.error;

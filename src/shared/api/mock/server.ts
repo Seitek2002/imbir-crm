@@ -1,4 +1,5 @@
 import { uid } from "../../lib/id";
+import { realtime } from "../realtime";
 import type {
   ChatBulkAction,
   CreateChatInput,
@@ -12,7 +13,6 @@ import type {
   TaskPriority,
 } from "../types";
 import { type ChatRow, type DB, commit, getDb, resetDb } from "./db";
-import { realtime } from "./realtime";
 import {
   STATUS_LABEL,
   chatMessages,
@@ -158,12 +158,10 @@ route("POST", "/auth/logout", ({ db, userId }) => {
 route(
   "POST",
   "/auth/forgot",
-  ({ db, body }) => {
-    const email = String(body.email ?? "")
-      .trim()
-      .toLowerCase();
-    if (!db.users.some((u) => u.email.toLowerCase() === email))
-      throw new HttpError(404, "user_not_found");
+  ({ body }) => {
+    const email = String(body.email ?? "").trim();
+    if (!email) throw new HttpError(422, "email_required");
+    // Как настоящий API: ответ не выдаёт, есть ли такой email
     return { ok: true };
   },
   false,
@@ -200,8 +198,13 @@ route("POST", "/me/password", ({ db, userId, body }) => {
   if (String(body.next ?? "").length < 6)
     throw new HttpError(422, "password_short");
   user.password = body.next;
+  // Как настоящий API: смена пароля отзывает все сессии и выдаёт новый токен
+  for (const [t, id] of Object.entries(db.sessions))
+    if (id === userId) delete db.sessions[t];
+  const token = uid("tok_");
+  db.sessions[token] = userId;
   commit();
-  return { ok: true };
+  return { ok: true, token };
 });
 
 route("PATCH", "/me/departments", ({ db, userId, body }): Me => {
@@ -345,9 +348,16 @@ route("POST", "/chats/:id/leave", ({ db, userId, params }) => {
   return { ok: true };
 });
 
-route("GET", "/chats/:id/messages", ({ db, userId, params }) => {
+route("GET", "/chats/:id/messages", ({ db, userId, params, query }) => {
   const chat = getChatFor(db, params.id, userId);
-  return chatMessages(db, chat.id).map((m) => toMessage(db, m, userId));
+  // Как настоящий API: последние `limit` (по умолчанию 100), `before` — старше этого id
+  let list = chatMessages(db, chat.id);
+  if (query.before) {
+    const i = list.findIndex((m) => m.id === String(query.before));
+    list = i < 0 ? [] : list.slice(0, i);
+  }
+  const limit = Math.min(200, Math.max(1, Number(query.limit) || 100));
+  return list.slice(-limit).map((m) => toMessage(db, m, userId));
 });
 
 route("POST", "/chats/:id/messages", ({ db, userId, params, body }) => {

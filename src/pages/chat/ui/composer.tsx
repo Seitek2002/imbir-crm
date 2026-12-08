@@ -29,6 +29,7 @@ import {
 import { toast } from "@/shared/model";
 import { ActionSheet, AutoTextarea } from "@/shared/ui";
 
+import { useTypingSignal } from "../lib/use-typing-signal";
 import { useVoiceRecorder } from "../lib/use-voice-recorder";
 import { EmojiPicker } from "./emoji-picker";
 
@@ -66,6 +67,7 @@ export function Composer({
   const cameraRef = useRef<HTMLInputElement>(null);
   const send = useSendMessage(chatId, meId);
   const voice = useVoiceRecorder();
+  useTypingSignal(chatId, text);
 
   // Черновик сохраняем с небольшой задержкой
   useEffect(() => {
