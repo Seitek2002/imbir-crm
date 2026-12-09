@@ -5,7 +5,7 @@ import { useNavigate } from "react-router";
 import { Eye, Send, Trash2, X } from "lucide-react";
 
 import { useCreateChat, useDrafts } from "@/entities/chat";
-import { UserAvatar, useUserMap } from "@/entities/user";
+import { UserAvatar, useOpenPerson, useUserMap } from "@/entities/user";
 
 import type { StoryDTO } from "@/shared/api";
 import { formatRelative, usePresence, useT } from "@/shared/lib";
@@ -27,6 +27,7 @@ type Props = {
 export function StoryViewer({ stories, startIndex, meId, onClose }: Props) {
   const t = useT();
   const navigate = useNavigate();
+  const openPerson = useOpenPerson();
   const users = useUserMap();
   const open = startIndex !== null;
   const { mounted, state } = usePresence(open, 220);
@@ -152,15 +153,26 @@ export function StoryViewer({ stories, startIndex, meId, onClose }: Props) {
         </div>
 
         <div className="flex items-center gap-3 px-3 pt-3 text-white">
-          <UserAvatar user={author} size={2.5} />
-          <div className="min-w-0 flex-1">
-            <div className="truncate text-[0.9375rem] font-semibold">
-              {mine ? t.chats.myStatus : author?.name}
+          {/* Автор статуса — в его профиль (свой статус никуда не ведёт) */}
+          <button
+            type="button"
+            disabled={mine}
+            onClick={() => {
+              onClose();
+              openPerson(story.userId);
+            }}
+            className="flex min-w-0 flex-1 items-center gap-3 text-left"
+          >
+            <UserAvatar user={author} size={2.5} />
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-[0.9375rem] font-semibold">
+                {mine ? t.chats.myStatus : author?.name}
+              </div>
+              <div className="text-[0.75rem] text-white/75">
+                {formatRelative(story.createdAt)}
+              </div>
             </div>
-            <div className="text-[0.75rem] text-white/75">
-              {formatRelative(story.createdAt)}
-            </div>
-          </div>
+          </button>
           <button
             type="button"
             onClick={onClose}

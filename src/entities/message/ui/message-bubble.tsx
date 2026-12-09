@@ -35,7 +35,10 @@ type Props = {
   highlighted?: boolean;
   message: UiMessage;
   mine: boolean;
+  /** Имя автора над сообщением в группе */
+  onAuthorClick?: () => void;
   onFileClick?: (message: UiMessage) => void;
+  onMentionClick?: (handle: string) => void;
   onOpenMedia?: (message: UiMessage) => void;
   onOpenTask?: (taskId: string) => void;
   onReplyClick?: (messageId: string) => void;
@@ -49,7 +52,16 @@ type Props = {
 
 const TOKEN_RE = /(https?:\/\/[^\s]+|@[\p{L}\d_]+)/gu;
 
-export function RichText({ text, mine }: { mine?: boolean; text: string }) {
+export function RichText({
+  text,
+  mine,
+  onMentionClick,
+}: {
+  mine?: boolean;
+  /** Нажатие на @упоминание — handle без «@» */
+  onMentionClick?: (handle: string) => void;
+  text: string;
+}) {
   const parts = text.split(TOKEN_RE);
   return (
     <>
@@ -72,10 +84,24 @@ export function RichText({ text, mine }: { mine?: boolean; text: string }) {
           );
         }
         if (p.startsWith("@")) {
+          if (!onMentionClick)
+            return (
+              <span key={i} className="font-medium text-primary">
+                {p}
+              </span>
+            );
           return (
-            <span key={i} className="font-medium text-primary">
+            <button
+              key={i}
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onMentionClick(p.slice(1));
+              }}
+              className="font-medium text-primary pointer-fine:hover:underline"
+            >
               {p}
-            </span>
+            </button>
           );
         }
         return <Fragment key={i}>{p}</Fragment>;
@@ -265,6 +291,8 @@ export function MessageBubble({
   onOpenTask,
   onOpenMedia,
   onFileClick,
+  onAuthorClick,
+  onMentionClick,
   highlighted,
   animate,
 }: Props) {
@@ -279,11 +307,19 @@ export function MessageBubble({
   );
 
   const author = showAuthor && !mine && authorName && (
-    <div
-      className="mb-0.5 truncate text-[0.8125rem] font-semibold"
-      style={{ color: authorColor }}
-    >
-      {authorName}
+    <div className="mb-0.5 flex min-w-0">
+      <button
+        type="button"
+        disabled={!onAuthorClick}
+        onClick={(e) => {
+          e.stopPropagation();
+          onAuthorClick?.();
+        }}
+        className="truncate text-left text-[0.8125rem] font-semibold pointer-fine:hover:underline disabled:pointer-events-none"
+        style={{ color: authorColor }}
+      >
+        {authorName}
+      </button>
     </div>
   );
 
@@ -359,7 +395,11 @@ export function MessageBubble({
         </button>
         {m.text && (
           <p className="relative px-2.5 pb-1.5 pt-1 text-[1rem] leading-[1.35] lg:text-[0.9375rem]">
-            <RichText text={m.text} mine={mine} />
+            <RichText
+              text={m.text}
+              mine={mine}
+              onMentionClick={onMentionClick}
+            />
             <span
               className={cn("inline-block", mine ? "w-[4.2rem]" : "w-[2.9rem]")}
             />
@@ -463,7 +503,11 @@ export function MessageBubble({
           </span>
           <span className="font-semibold">{ev.title}</span>
           {ev.icon === "calendar" ? " " : ": "}
-          <RichText text={ev.text} mine={mine} />
+          <RichText
+            text={ev.text}
+            mine={mine}
+            onMentionClick={onMentionClick}
+          />
           <span
             className={cn("inline-block", mine ? "w-[4.2rem]" : "w-[2.9rem]")}
           />
@@ -479,7 +523,7 @@ export function MessageBubble({
         {author}
         {reply}
         <p className="selectable-desktop relative whitespace-pre-wrap break-words text-[1rem] leading-[1.35] lg:text-[0.9375rem]">
-          <RichText text={m.text} mine={mine} />
+          <RichText text={m.text} mine={mine} onMentionClick={onMentionClick} />
           <span
             className={cn("inline-block", mine ? "w-[4.2rem]" : "w-[2.9rem]")}
           />

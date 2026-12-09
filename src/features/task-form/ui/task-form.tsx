@@ -7,7 +7,6 @@ import {
   ChevronRight,
   CircleDot,
   Flag,
-  Languages,
   Mic,
   Paperclip,
   Plus,
@@ -146,7 +145,7 @@ export function TaskForm({ meId, task, prefill, onDone }: Props) {
   const [tagInput, setTagInput] = useState("");
   const [files, setFiles] = useState<Attachment[]>(task?.files ?? []);
   const [sheet, setSheet] = useState<
-    "due" | "priority" | "status" | "team" | "translate" | null
+    "due" | "priority" | "status" | "team" | null
   >(null);
   const [titleError, setTitleError] = useState(0);
 
@@ -262,14 +261,6 @@ export function TaskForm({ meId, task, prefill, onDone }: Props) {
               className={cn("size-4", dictation.listening && "animate-pulse")}
             />
             {dictation.listening ? t.tasks.listening : t.tasks.dictation}
-          </button>
-          <button
-            type="button"
-            onClick={() => setSheet("translate")}
-            className="pressable inline-flex h-9 items-center gap-1.5 rounded-full bg-primary-soft px-3.5 text-[0.875rem] font-semibold text-primary"
-          >
-            <Languages className="size-4" />
-            {t.tasks.translate}
           </button>
         </div>
 
@@ -570,16 +561,6 @@ export function TaskForm({ meId, task, prefill, onDone }: Props) {
             setTeamId(c.id);
             setAssignees((a) => a.filter((id) => c.memberIds.includes(id)));
           },
-        }))}
-      />
-      <ActionSheet
-        open={sheet === "translate"}
-        onClose={() => setSheet(null)}
-        title={t.tasks.translateTo}
-        cancelLabel={t.common.cancel}
-        options={["English", "Русский", "Кыргызча"].map((lang) => ({
-          label: lang,
-          onSelect: () => toast.show(t.common.soon),
         }))}
       />
       <DueDateSheet

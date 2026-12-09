@@ -20,6 +20,7 @@ import {
 
 import { DueDateSheet } from "@/features/task-form";
 
+import { useChats } from "@/entities/chat";
 import {
   PRIORITIES,
   PRIORITY_COLOR,
@@ -32,7 +33,7 @@ import {
   useTask,
   useUpdateTask,
 } from "@/entities/task";
-import { UserAvatar, useUserMap } from "@/entities/user";
+import { UserAvatar, useOpenPerson, useUserMap } from "@/entities/user";
 
 import type { CommentDTO } from "@/shared/api";
 import {
@@ -69,6 +70,8 @@ export function TaskView({ taskId }: { taskId: string }) {
   const meId = useSession((s) => s.userId) ?? "";
   const { data: task, isLoading } = useTask(taskId);
   const users = useUserMap();
+  const openPerson = useOpenPerson();
+  const { data: chats } = useChats();
   const update = useUpdateTask();
   const del = useDeleteTask();
   const [sheet, setSheet] = useState<"due" | "priority" | "status" | null>(
@@ -169,11 +172,21 @@ export function TaskView({ taskId }: { taskId: string }) {
                 priority={task.priority}
                 onClick={() => setSheet("priority")}
               />
-              {task.teamName && (
-                <span className="inline-flex items-center gap-1 text-[0.8125rem] text-fg-2">
-                  <UsersRound className="size-3.5" /> {task.teamName}
-                </span>
-              )}
+              {task.teamName &&
+                (chats?.some((c) => c.id === task.teamChatId) ? (
+                  // Команда задачи — это чат: открываем его
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/chats/${task.teamChatId}`)}
+                    className="pressable inline-flex items-center gap-1 text-[0.8125rem] text-fg-2 pointer-fine:hover:text-primary"
+                  >
+                    <UsersRound className="size-3.5" /> {task.teamName}
+                  </button>
+                ) : (
+                  <span className="inline-flex items-center gap-1 text-[0.8125rem] text-fg-2">
+                    <UsersRound className="size-3.5" /> {task.teamName}
+                  </span>
+                ))}
             </div>
             <Button
               variant={done ? "outline" : "tinted"}
@@ -242,7 +255,11 @@ export function TaskView({ taskId }: { taskId: string }) {
                 {formatDateTime(task.createdAt)}
               </span>
             </div>
-            <div className="flex items-center gap-3 px-4 py-3">
+            <button
+              type="button"
+              onClick={() => openPerson(author?.id)}
+              className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors active:bg-surface-2 pointer-fine:hover:bg-surface-2/60"
+            >
               <UserAvatar user={author} size={1.5} />
               <span className="flex-1 text-[0.9375rem] text-fg-2">
                 {t.tasks.author}
@@ -250,7 +267,7 @@ export function TaskView({ taskId }: { taskId: string }) {
               <span className="truncate text-[0.9375rem] font-medium">
                 {author?.name}
               </span>
-            </div>
+            </button>
           </div>
 
           <SectionLabel className="px-1">
@@ -264,9 +281,11 @@ export function TaskView({ taskId }: { taskId: string }) {
               </div>
             ) : (
               assignees.map((u) => (
-                <div
+                <button
                   key={u.id}
-                  className="flex items-center gap-3 border-b border-separator px-4 py-2.5 last:border-0"
+                  type="button"
+                  onClick={() => openPerson(u.id)}
+                  className="flex w-full items-center gap-3 border-b border-separator px-4 py-2.5 text-left transition-colors last:border-0 active:bg-surface-2 pointer-fine:hover:bg-surface-2/60"
                 >
                   <UserAvatar user={u} size={2.25} withPresence />
                   <span className="min-w-0 flex-1 truncate text-[1rem]">
@@ -275,7 +294,7 @@ export function TaskView({ taskId }: { taskId: string }) {
                   <span className="flex size-6 items-center justify-center rounded-full bg-primary text-white">
                     <Check className="size-3.5" strokeWidth={3} />
                   </span>
-                </div>
+                </button>
               ))
             )}
           </div>

@@ -10,6 +10,7 @@ import {
   NotificationsEmptyPane,
   NotificationsPage,
 } from "@/pages/notifications";
+import { PersonPage } from "@/pages/person";
 import { ProfileEmptyPane, ProfilePage } from "@/pages/profile";
 import { ProfileAboutPage } from "@/pages/profile-about";
 import { ProfileAccountPage } from "@/pages/profile-account";
@@ -74,6 +75,7 @@ export function AppRoutes() {
           }
         >
           <Route path="new" element={<NewChatPage />} />
+          <Route path="people/:userId" element={<PersonPage />} />
           <Route path=":chatId" element={<ChatPage />} />
           <Route path=":chatId/info" element={<ChatInfoPage />} />
         </Route>
@@ -88,6 +90,7 @@ export function AppRoutes() {
           }
         >
           <Route path="new" element={<TaskFormPage />} />
+          <Route path="people/:userId" element={<PersonPage />} />
           <Route path=":taskId" element={<TaskPage />} />
           <Route path=":taskId/edit" element={<TaskFormPage />} />
         </Route>

@@ -26,7 +26,14 @@ import {
   useMessages,
   useOlderMessages,
 } from "@/entities/message";
-import { UserAvatar, firstName, nameColor, useUserMap } from "@/entities/user";
+import {
+  UserAvatar,
+  firstName,
+  nameColor,
+  useOpenMention,
+  useOpenPerson,
+  useUserMap,
+} from "@/entities/user";
 
 import {
   cn,
@@ -66,6 +73,9 @@ export function ChatView({ chatId }: Props) {
   const { data: messages, isLoading } = useMessages(chatId);
   const older = useOlderMessages(chatId);
   const users = useUserMap();
+  // Профиль коллеги — по имени, аватарке или @упоминанию
+  const openPerson = useOpenPerson();
+  const openMention = useOpenMention();
   const typingIds = useTyping((s) => s.typing[chatId] ?? NO_TYPING).filter(
     (id) => id !== meId,
   );
@@ -206,21 +216,33 @@ export function ChatView({ chatId }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chat?.unreadCount, chatId]);
 
-  const jumpTo = useCallback((id: string) => {
-    const el = scroller.current?.querySelector<HTMLElement>(
-      `[data-mid="${id}"]`,
-    );
-    if (!el) return;
-    el.scrollIntoView({ behavior: "smooth", block: "center" });
-    setHighlight(id);
-    window.setTimeout(() => setHighlight(null), 1400);
-  }, []);
+  // К сообщению по id (закреп, цитата, поиск). Если оно старше загруженной
+  // истории — догружаем страницы, пока не найдём
+  const { loadOlder: loadOlderPage } = older;
+  const jumpTo = useCallback(
+    async (id: string) => {
+      const find = () =>
+        scroller.current?.querySelector<HTMLElement>(`[data-mid="${id}"]`);
+      let el = find();
+      for (let page = 0; !el && page < 20; page++) {
+        if (!(await loadOlderPage())) break;
+        // Ждём, пока React дорисует подгруженное
+        await new Promise((r) => requestAnimationFrame(() => setTimeout(r)));
+        el = find();
+      }
+      if (!el) return toast.show(t.chats.messageGone);
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      setHighlight(id);
+      window.setTimeout(() => setHighlight(null), 1400);
+    },
+    [loadOlderPage, t],
+  );
 
   // Переход из поиска к конкретному сообщению
   const hasMessages = Boolean(messages);
   useEffect(() => {
     const target = (location.state as { highlight?: string } | null)?.highlight;
-    if (target && hasMessages) requestAnimationFrame(() => jumpTo(target));
+    if (target && hasMessages) requestAnimationFrame(() => void jumpTo(target));
   }, [location.state, hasMessages, jumpTo]);
 
   /* ── Действия с сообщениями ──────────────────────────────────────────── */
@@ -453,6 +475,8 @@ export function ChatView({ chatId }: Props) {
                       }
                       onReplyClick={jumpTo}
                       onOpenTask={(id) => navigate(`/tasks/${id}`)}
+                      onOpenAuthor={() => openPerson(m.authorId)}
+                      onMentionClick={openMention}
                       onOpenMedia={setMedia}
                       onFileClick={(msg) => {
                         if (msg.attachment?.url) {
@@ -543,7 +567,9 @@ type RowProps = {
   mine: boolean;
   onDoubleClick: () => void;
   onFileClick: (m: UiMessage) => void;
+  onMentionClick: (handle: string) => void;
   onMenu: (x: number, y: number) => void;
+  onOpenAuthor: () => void;
   onOpenMedia: (m: UiMessage) => void;
   onOpenTask: (id: string) => void;
   onReplyClick: (id: string) => void;
@@ -563,6 +589,7 @@ function MessageRow({
   animate,
   onMenu,
   onDoubleClick,
+  onOpenAuthor,
   ...handlers
 }: RowProps) {
   const longPress = useLongPress({
@@ -582,7 +609,17 @@ function MessageRow({
       {showAvatar && (
         <span className="w-8 shrink-0">
           {last && (
-            <UserAvatar user={author} size={2} className="animate-fade-in" />
+            <button
+              type="button"
+              aria-label={author?.name}
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpenAuthor();
+              }}
+              className="pressable block rounded-full"
+            >
+              <UserAvatar user={author} size={2} className="animate-fade-in" />
+            </button>
           )}
         </span>
       )}
@@ -592,6 +629,7 @@ function MessageRow({
         authorName={author?.name}
         authorColor={author ? nameColor(author.id) : undefined}
         showAuthor={showAvatar && first}
+        onAuthorClick={onOpenAuthor}
         tail={last}
         replyAuthorName={replyAuthorName}
         highlighted={highlighted}

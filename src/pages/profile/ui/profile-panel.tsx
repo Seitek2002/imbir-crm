@@ -18,6 +18,7 @@ import { useTaskFilters } from "@/features/task-filters";
 
 import { UserAvatar, useMe } from "@/entities/user";
 
+import type { TaskStatus } from "@/shared/api";
 import { cn, haptic, useIsDesktop, useScrollRestore, useT } from "@/shared/lib";
 import { useSettings } from "@/shared/model";
 import {
@@ -49,6 +50,7 @@ export function ProfilePanel() {
   const appLock = useSettings((s) => s.appLock);
   const setAppLock = useSettings((s) => s.setAppLock);
   const setScope = useTaskFilters((s) => s.setScope);
+  const applyFilters = useTaskFilters((s) => s.apply);
   const sheets = useSettingsSheets();
   const [qrOpen, setQrOpen] = useState(false);
   const [compact, setCompact] = useState(false);
@@ -125,14 +127,27 @@ export function ProfilePanel() {
 
         <div className="mx-4 mb-5 grid grid-cols-2 gap-3">
           {[
-            { n: me?.stats.open, label: t.profile.open, color: "text-primary" },
-            { n: me?.stats.done, label: t.profile.done, color: "text-primary" },
+            {
+              n: me?.stats.open,
+              label: t.profile.open,
+              color: "text-primary",
+              // Открытые — всё, кроме выполненных
+              filter: { hideDone: true, statuses: [] as TaskStatus[] },
+            },
+            {
+              n: me?.stats.done,
+              label: t.profile.done,
+              color: "text-primary",
+              filter: { hideDone: false, statuses: ["done"] as TaskStatus[] },
+            },
           ].map((s) => (
             <button
               key={s.label}
               type="button"
               onClick={() => {
+                // Счётчик и список должны совпадать: мои задачи с тем же фильтром
                 setScope("mine");
+                applyFilters({ ...s.filter, priorities: [] });
                 navigate("/tasks", { replace: true });
               }}
               className="pressable rounded-2xl bg-surface p-4 text-left shadow-[0_1px_2px_rgb(0_0_0/0.04)]"

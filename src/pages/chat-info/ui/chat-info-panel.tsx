@@ -13,15 +13,15 @@ import {
   PinOff,
 } from "lucide-react";
 
-import {
-  useChat,
-  useCreateChat,
-  useLeaveChat,
-  useUpdateChatState,
-} from "@/entities/chat";
+import { useChat, useLeaveChat, useUpdateChatState } from "@/entities/chat";
 import { PlaceholderArt, useMessages } from "@/entities/message";
 import { TaskCard, useTasks } from "@/entities/task";
-import { UserAvatar, useUserMap, useUsers } from "@/entities/user";
+import {
+  UserAvatar,
+  useOpenPerson,
+  useUserMap,
+  useUsers,
+} from "@/entities/user";
 
 import {
   cn,
@@ -84,8 +84,8 @@ export function ChatInfoPanel({ chatId }: { chatId: string }) {
   const { data: messages } = useMessages(chatId);
   const { data: allUsers } = useUsers();
   const users = useUserMap();
+  const openMember = useOpenPerson();
   const update = useUpdateChatState();
-  const createChat = useCreateChat();
   const leave = useLeaveChat();
   const [sheet, setSheet] = useState<"links" | "media" | "tasks" | null>(null);
   const [leaveOpen, setLeaveOpen] = useState(false);
@@ -129,14 +129,6 @@ export function ChatInfoPanel({ chatId }: { chatId: string }) {
     update.mutate({ id: chat.id, patch });
   };
 
-  const openMember = (id: string) => {
-    if (id === meId) return navigate("/profile");
-    createChat.mutate(
-      { kind: "direct", memberIds: [id] },
-      { onSuccess: (c) => navigate(`/chats/${c.id}`) },
-    );
-  };
-
   return (
     <Screen>
       <NavBar
@@ -145,12 +137,21 @@ export function ChatInfoPanel({ chatId }: { chatId: string }) {
       />
       <ScrollArea className="pb-10">
         <div className="flex animate-fade-up flex-col items-center px-6 pb-5 pt-3 text-center">
-          <Avatar
-            spec={chat.avatar}
-            name={chat.title}
-            size={6.5}
-            online={peer ? peer.presence === "online" : undefined}
-          />
+          {/* В личном чате аватар ведёт в профиль собеседника */}
+          <button
+            type="button"
+            disabled={!peer}
+            onClick={() => openMember(peer?.id)}
+            aria-label={peer?.name}
+            className="pressable rounded-full disabled:pointer-events-none"
+          >
+            <Avatar
+              spec={chat.avatar}
+              name={chat.title}
+              size={6.5}
+              online={peer ? peer.presence === "online" : undefined}
+            />
+          </button>
           <h2 className="mt-3 text-[1.625rem] font-bold leading-tight">
             {chat.title}
           </h2>
@@ -188,7 +189,11 @@ export function ChatInfoPanel({ chatId }: { chatId: string }) {
 
         {peer && (
           <ListGroup className="mb-4">
-            <ListRow title={peer.email} subtitle={t.chatInfo.email} />
+            <ListRow
+              title={peer.email}
+              subtitle={t.chatInfo.email}
+              onClick={() => (window.location.href = `mailto:${peer.email}`)}
+            />
             <ListRow title={peer.position} subtitle={t.chatInfo.position} />
           </ListGroup>
         )}

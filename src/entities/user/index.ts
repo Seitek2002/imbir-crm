@@ -8,4 +8,5 @@ export {
   useUsers,
 } from "./api/queries";
 export { UserAvatar } from "./ui/user-avatar";
-export { firstName, nameColor } from "./lib/names";
+export { findMentioned, firstName, nameColor } from "./lib/names";
+export { useOpenMention, useOpenPerson } from "./lib/use-open-person";

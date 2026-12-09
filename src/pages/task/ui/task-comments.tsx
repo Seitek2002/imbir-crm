@@ -1,15 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 
-import {
-  ArrowUp,
-  AtSign,
-  Paperclip,
-  Pin,
-  PinOff,
-  Reply,
-  Trash2,
-  X,
-} from "lucide-react";
+import { ArrowUp, AtSign, Pin, PinOff, Reply, Trash2, X } from "lucide-react";
 
 import { RichText } from "@/entities/message";
 import {
@@ -18,11 +9,17 @@ import {
   useDeleteComment,
   usePinComment,
 } from "@/entities/task";
-import { UserAvatar, firstName, useUserMap, useUsers } from "@/entities/user";
+import {
+  UserAvatar,
+  firstName,
+  useOpenMention,
+  useOpenPerson,
+  useUserMap,
+  useUsers,
+} from "@/entities/user";
 
 import type { CommentDTO } from "@/shared/api";
 import { cn, formatDateTime, haptic, useIsDesktop, useT } from "@/shared/lib";
-import { toast } from "@/shared/model";
 import { AutoTextarea, Skeleton } from "@/shared/ui";
 
 type Props = { meId: string; taskId: string };
@@ -38,6 +35,18 @@ export function TaskCommentsList({
   const users = useUserMap();
   const del = useDeleteComment(taskId);
   const pin = usePinComment(taskId);
+  const openPerson = useOpenPerson();
+  const openMention = useOpenMention();
+  const [highlight, setHighlight] = useState<null | string>(null);
+
+  // Нажали на цитату — показываем исходный комментарий
+  const jumpTo = (id: string) => {
+    const el = document.querySelector<HTMLElement>(`[data-cid="${id}"]`);
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    setHighlight(id);
+    window.setTimeout(() => setHighlight(null), 1400);
+  };
 
   if (isLoading) {
     return (
@@ -64,36 +73,56 @@ export function TaskCommentsList({
         const author = users.get(c.authorId);
         const mine = c.authorId === meId;
         return (
-          <div key={c.id} className="flex animate-fade-up gap-2.5">
-            <UserAvatar user={author} size={2} className="mt-1" />
+          <div
+            key={c.id}
+            data-cid={c.id}
+            className="flex animate-fade-up gap-2.5"
+          >
+            <button
+              type="button"
+              onClick={() => openPerson(c.authorId)}
+              aria-label={author?.name}
+              className="pressable mt-1 self-start rounded-full"
+            >
+              <UserAvatar user={author} size={2} />
+            </button>
             <div
               className={cn(
-                "min-w-0 flex-1 rounded-2xl p-3",
+                "min-w-0 flex-1 rounded-2xl p-3 transition-shadow duration-500",
                 mine ? "bg-primary-soft" : "bg-surface",
                 c.id.startsWith("tmp-") && "opacity-70",
+                highlight === c.id && "ring-4 ring-primary/35",
               )}
             >
               <div className="flex items-baseline justify-between gap-2">
-                <span className="truncate text-[0.875rem] font-semibold text-primary">
+                <button
+                  type="button"
+                  onClick={() => openPerson(c.authorId)}
+                  className="truncate text-left text-[0.875rem] font-semibold text-primary pointer-fine:hover:underline"
+                >
                   {author?.name}
-                </span>
+                </button>
                 <span className="shrink-0 text-[0.6875rem] text-fg-3">
                   {formatDateTime(c.createdAt)}
                 </span>
               </div>
               {c.replyTo && (
-                <div className="mt-1 border-l-2 border-primary/60 pl-2 text-[0.8125rem] text-fg-2">
+                <button
+                  type="button"
+                  onClick={() => jumpTo(c.replyTo!.id)}
+                  className="mt-1 block w-full border-l-2 border-primary/60 pl-2 text-left text-[0.8125rem] text-fg-2"
+                >
                   <span className="font-medium">
                     {users.get(c.replyTo.authorId)?.name}:{" "}
                   </span>
                   <span className="line-clamp-1">{c.replyTo.text}</span>
-                </div>
+                </button>
               )}
               <p className="selectable-desktop mt-1 whitespace-pre-wrap break-words text-[0.9375rem] leading-snug">
                 {c.pinned && (
                   <Pin className="mr-1 inline size-3.5 rotate-45 text-primary" />
                 )}
-                <RichText text={c.text} />
+                <RichText text={c.text} onMentionClick={openMention} />
               </p>
               <div className="mt-2 flex gap-4 text-[0.75rem] text-fg-2">
                 <button
@@ -249,14 +278,6 @@ export function TaskCommentComposer({
           aria-label="mention"
         >
           <AtSign className="size-5" />
-        </button>
-        <button
-          type="button"
-          onClick={() => toast.show(t.common.soon)}
-          className="pressable mb-1 flex size-9 items-center justify-center rounded-full text-primary"
-          aria-label={t.tasks.attachFile}
-        >
-          <Paperclip className="size-5" />
         </button>
         <div className="flex min-h-11 flex-1 items-center rounded-[1.375rem] bg-surface-2 px-4">
           <AutoTextarea
